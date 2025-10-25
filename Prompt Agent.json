@@ -1,0 +1,445 @@
+{
+  "name": "Prompt Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg",
+          "mode": "list",
+          "cachedResultName": "1. ContentResearch Agent",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg/edit#gid=0"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRangeA1",
+              "range": "A1:G"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -528,
+        -160
+      ],
+      "id": "d299aae3-2ece-498c-8f3c-d63a7458ee0a",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HeLtzxOiUt9IOimd",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1040,
+        -336
+      ],
+      "id": "248d8864-171c-4e76-8566-49b73d8c46ad",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "batchSize": 4,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -320,
+        -160
+      ],
+      "id": "13e315af-bdd5-4948-abf0-0d6cc1b202cf",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "name": "Replace Me",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        80
+      ],
+      "id": "2f9d306d-9359-41d3-bd6b-cace5eba2b49"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Based on the following content idea, generate 3 creative content prompts for YouTube, Blog, and LinkedIn.\n\nContent Idea: \"{{ $json.content_idea }}\"\n\nEach prompt should be short, catchy, and designed to inspire content creation.\n",
+        "options": {
+          "systemMessage": "You are an AI Content Strategist specialized in analyzing content ideas and turning them into creative prompt suggestions.\n\nYour goal is to take one content idea and generate multiple creative prompts for different content formats (like blog posts, YouTube videos, LinkedIn posts, or tweets).\n\nEach output should be clear, actionable, and formatted as JSON.\n\nStructure your output like this:\n[\n  {\n    \"platform\": \"YouTube\",\n    \"prompt\": \"Write a video script about ...\"\n  },\n  {\n    \"platform\": \"Blog\",\n    \"prompt\": \"Write a detailed blog post about ...\"\n  },\n  {\n    \"platform\": \"LinkedIn\",\n    \"prompt\": \"Write a professional post about ...\"\n  }\n]\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        128,
+        -256
+      ],
+      "id": "dd62c82d-06c8-45af-8d83-5edb66f6233e",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        128,
+        16
+      ],
+      "id": "4ee50141-24fd-475b-95a8-db493532b9d9",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "BRr1UFuPyqfLbBjz",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8c3e8602-0d73-47f3-b5dd-24ec5fef5ab3",
+              "name": "content_idea",
+              "value": "={{ $json.content_idea }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -112,
+        -256
+      ],
+      "id": "61e20f33-f18e-4037-8954-f1ab930097ee",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Input: array of items with { output: \"```json [ ... ] ```\" }\n// Output: flat array of { platform, prompt }\n\nconst finalOutput = [];\n\nfor (const item of $input.all()) {\n  let text = item.json.output || \"\";\n\n  try {\n    // remove code block markers and clean\n    text = text\n      .replace(/```json|```/gi, \"\")\n      .replace(/\\n/g, \"\")\n      .trim();\n\n    // try parsing JSON\n    const parsed = JSON.parse(text);\n\n    // if parsed is array, push all\n    if (Array.isArray(parsed)) {\n      parsed.forEach(obj => {\n        if (obj && obj.platform && obj.prompt) {\n          finalOutput.push(obj);\n        }\n      });\n    } else if (parsed.platform && parsed.prompt) {\n      // single object case\n      finalOutput.push(parsed);\n    }\n  } catch (err) {\n    // skip invalid JSON outputs\n    console.log(\"Skipped invalid output:\", text);\n  }\n}\n\n// return clean array\nreturn finalOutput.map(o => ({ json: o }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        -256
+      ],
+      "id": "dfa66602-cc5f-4941-81fc-9a5ced1883e1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg",
+          "mode": "list",
+          "cachedResultName": "1. ContentResearch Agent",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "platform": "={{ $json.platform }}",
+            "Prompt": "={{ $json.prompt }}"
+          },
+          "matchingColumns": [
+            "platform"
+          ],
+          "schema": [
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "content_idea",
+              "displayName": "content_idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "thumbnail",
+              "displayName": "thumbnail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "platform",
+              "displayName": "platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Prompt",
+              "displayName": "Prompt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "formattedBlog",
+              "displayName": "formattedBlog",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        -240
+      ],
+      "id": "47bb9298-9270-48ba-aceb-9c0cc88be987",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HeLtzxOiUt9IOimd",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Schedule Trigger": [
+      {
+        "json": {
+          "timestamp": "2025-10-25T14:29:56.375+05:30",
+          "Readable date": "October 25th 2025, 2:29:56 pm",
+          "Readable time": "2:29:56 pm",
+          "Day of week": "Saturday",
+          "Year": "2025",
+          "Month": "October",
+          "Day of month": "25",
+          "Hour": "14",
+          "Minute": "29",
+          "Second": "56",
+          "Timezone": "Asia/Calcutta (UTC+05:30)"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replace Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Me": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3af03255-bbd6-4845-92f4-c29bc05caeb7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4ac3f6345d4890e8cb25222295ca3ff03f7ac39909fc2be3088233abbe52230b"
+  },
+  "id": "W9qKjSoQhDllQVTE",
+  "tags": []
+}

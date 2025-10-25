@@ -1,0 +1,469 @@
+{
+  "name": "3. Content Creator Agent",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1472,
+        -800
+      ],
+      "id": "aa9c3921-dbca-4119-a35a-809ceb713304",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg",
+          "mode": "list",
+          "cachedResultName": "1. ContentResearch Agent",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -960,
+        -800
+      ],
+      "id": "6ef19118-091e-4b20-b727-287f6706fc1b",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HeLtzxOiUt9IOimd",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 10,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -448,
+        -800
+      ],
+      "id": "61188a33-2d92-4c36-bb69-61268e922a00",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "name": "Replace Me",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -368
+      ],
+      "id": "b3e18404-a113-4956-b5fb-c6a19431081d"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a comprehensive blog post on the topic: {{ $json[\"Topic\"] }}\n\nInstruction: {{ $json[\"Prompt\"] }}\n\nFollow this structure:\n\n## Introduction\n- Define the topic and explain its importance in today’s context.\n\n## Key Concepts\n- Explain the main ideas, technologies, or terms.\n- Include their practical significance or benefits.\n\n## Step-by-Step Guide (if applicable)\n- Provide clear numbered steps or stages for implementation or understanding.\n\n## Real-World Use Cases\n- Give 2–3 concrete examples of how this concept or technology is applied in real scenarios.\n\n## Conclusion\n- Summarize key takeaways and reinforce why the topic matters.\n\n## Next Steps / Resources (optional)\n- Suggest further reading, tools, or actions readers can take to deepen their understanding.\n",
+        "options": {
+          "systemMessage": "You are an expert AI content writer specializing in educational and SEO-optimized technology blogs.\nYour writing style should be professional, structured, and engaging, with clear sections, subheadings, and actionable insights.\nEnsure that the content reads naturally, provides real value, and is suitable for publication on a professional tech blog.\nInclude:\n- A strong introduction defining the topic\n- Key concepts with explanations and practical importance\n- Step-by-step instructions or processes (if applicable)\n- Real-world use cases or industry examples\n- A takeaway conclusion emphasizing the topic’s significance\n- Optional “Next Steps” or “Resources” section\n\nWrite in Markdown format with clear headings (##, ###) and bullet points where appropriate.\nAvoid repetition or filler; focus on clarity and value.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -16,
+        -816
+      ],
+      "id": "e84518e6-9161-4b6c-9ffb-62b789761965",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -576
+      ],
+      "id": "5fe636a3-e33e-4be9-814a-154b9ca4e657",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SN39aPboVsprx08B",
+          "name": "shishir23"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Function Node\n// Input: Array of items from OpenAI node (each has an \"output\" field containing a full blog post)\n// Output: Structured, clean JSON with title, summary, body, and word count\n\nreturn items.map((item, index) => {\n  const rawText = item.json.output || \"\";\n  \n  // 🧩 Extract title (first line starting with ## or **)\n  const titleMatch = rawText.match(/^(#+\\s*|[*]{2})(.*?)([*]{2})?$/m);\n  const title = titleMatch ? titleMatch[2].trim() : `Generated Blog Post ${index + 1}`;\n\n  // 🧠 Extract summary: first 2-3 sentences from intro\n  const sentences = rawText\n    .replace(/\\n+/g, \" \")\n    .split(/[.!?]\\s/)\n    .filter(s => s.length > 40 && s.length < 250);\n  const summary = sentences.slice(0, 2).join(\". \") + \".\";\n\n  // ✍️ Clean main content (remove markdown symbols)\n  const body = rawText\n    .replace(/^#+\\s*/gm, \"\")   // Remove markdown headers\n    .replace(/\\*\\*/g, \"\")      // Remove bold markers\n    .replace(/`{3}.*?`{3}/gs, \"\") // Remove code blocks\n    .trim();\n\n  // 📊 Calculate word count\n  const wordCount = body.split(/\\s+/).length;\n\n  // 💎 Build structured object\n  return {\n    json: {\n      id: index + 1,\n      title,\n      summary,\n      wordCount,\n      formattedHTML: `\n        <article style=\"font-family: Arial, sans-serif; line-height:1.6; padding:20px;\">\n          <h1 style=\"color:#222; font-size:1.8em; margin-bottom:10px;\">${title}</h1>\n          <p style=\"font-style:italic; color:#666;\">${summary}</p>\n          <hr style=\"margin:20px 0;\">\n          <div>${body.replace(/\\n/g, \"<br>\")}</div>\n          <hr style=\"margin:20px 0;\">\n          <p style=\"font-size:0.9em; color:#888;\">Word count: ${wordCount}</p>\n        </article>\n      `,\n      plainText: body\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        -816
+      ],
+      "id": "05cd6de4-76fc-4975-8e0d-2b22406aa13c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6e0ef59d-cc87-4e9c-bfac-3d31919cabe8",
+              "name": "=id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "222720b5-ef8d-4cf4-a2b9-1394f3477355",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "c0a6c537-e266-4247-ab4a-87a57eece17f",
+              "name": "plainText",
+              "value": "={{ $json.plainText }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        656,
+        -816
+      ],
+      "id": "3cea70e1-7f6c-4c37-877b-6987d5e8a562",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ✅ Input: Takes raw AI-generated text from previous node (like OpenAI)\n// Example: items[0].json.text OR items[0].json.plainText\n\nconst input = items[0].json.text || items[0].json.plainText || \"\";\n\nfunction cleanText(text) {\n  return text\n    .replace(/\\\\n/g, \"\\n\") // Fix escaped newlines\n    .replace(/\\\\\"/g, '\"') // Remove escaped quotes\n    .replace(/\\\\\\\\/g, \"\\\\\") // Fix double backslashes\n    .replace(/\\r/g, \"\") // Normalize line endings\n    .trim();\n}\n\nfunction extractTitle(text) {\n  // Try to detect a title (first line or a 'title:' field)\n  const titleFromField = items[0].json.title;\n  if (titleFromField && titleFromField.trim() !== \"\") return titleFromField.trim();\n\n  const firstLine = text.split(\"\\n\").find(line => line.trim().length > 0);\n  if (!firstLine) return \"Untitled Blog Post\";\n\n  // Remove leading quotes or numbering\n  return firstLine.replace(/^[\"'#\\d\\.\\-\\s]+/, \"\").trim();\n}\n\nfunction formatBlog(text) {\n  // Step 1: Clean and normalize\n  text = cleanText(text);\n\n  // Step 2: Add Markdown headers for major sections\n  text = text\n    .replace(/\\n\\s*Introduction[:]?/gi, \"\\n## Introduction\\n\")\n    .replace(/\\n\\s*Key Concepts/gi, \"\\n## Key Concepts\\n\")\n    .replace(/\\n\\s*Building/gi, \"\\n## Building\\n\")\n    .replace(/\\n\\s*Step\\s*\\d+[:]?/gi, match => `\\n### ${match.trim()}\\n`)\n    .replace(/\\n\\s*Real[- ]?World Use Cases/gi, \"\\n## Real-World Use Cases\\n\")\n    .replace(/\\n\\s*Video Script Outline/gi, \"\\n## Video Script Outline\\n\")\n    .replace(/\\n\\s*Conclusion[:]?/gi, \"\\n## Conclusion\\n\");\n\n  // Step 3: Normalize bullet points\n  text = text.replace(/\\*\\s+/g, \"- \").replace(/•\\s+/g, \"- \");\n\n  // Step 4: Remove excessive blank lines\n  text = text.replace(/\\n{3,}/g, \"\\n\\n\");\n\n  // Step 5: Add title and final structure\n  const title = extractTitle(text);\n  const finalMarkdown = `# 🧠 ${title}\\n\\n${text.trim()}\\n`;\n\n  return { title, finalMarkdown };\n}\n\nconst { title, finalMarkdown } = formatBlog(input);\n\nreturn [\n  {\n    json: {\n      title,\n      formattedBlog: finalMarkdown,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        -816
+      ],
+      "id": "a08df1b0-2b0e-49c6-ad68-068a4c3dc19a",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "height": 704,
+        "width": 2880,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1520,
+        -864
+      ],
+      "typeVersion": 1,
+      "id": "33643c43-d4f2-431a-84b8-d8f1cae4d6e1",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg",
+          "mode": "list",
+          "cachedResultName": "1. ContentResearch Agent",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HNIvDhC8q7fctCLCp2VCAKFiya-1MUPTqYvcZuncXIg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/16S76EZshN7-O5y_w0ZZQGFxSb60otTqWqylx6EtUV3c/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "title": "={{ $json.title }}",
+            "formattedBlog": "={{ $json.formattedBlog }}"
+          },
+          "matchingColumns": [
+            "title"
+          ],
+          "schema": [
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "content_idea",
+              "displayName": "content_idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "thumbnail",
+              "displayName": "thumbnail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "platform",
+              "displayName": "platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Prompt",
+              "displayName": "Prompt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "formattedBlog",
+              "displayName": "formattedBlog",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        -816
+      ],
+      "id": "c8a2f34b-466c-4d9f-9db5-1344aeec80fe",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HeLtzxOiUt9IOimd",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replace Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Me": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3083c93e-bd69-40a7-8fcc-1de45c53a8f6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4ac3f6345d4890e8cb25222295ca3ff03f7ac39909fc2be3088233abbe52230b"
+  },
+  "id": "lIWejIiZJVxztGab",
+  "tags": []
+}
